@@ -1,4 +1,6 @@
 ﻿using System.DirectoryServices;
+using System.Text.Json;
+using TechBox.Models;
 using TechBox.Databases;
 using TechBox.Models.ActiveDirectory;
 using TechBox.Models.Hardware;
@@ -11,6 +13,7 @@ namespace TechBox.Services
     {
         private DirectoryEntry _directoryEntry;
         private DirectoryEntry _globalDirectoryEntry;
+        private List<ComputerSearchScope> _searchScopes = new List<ComputerSearchScope>();
 
         //private PrincipalContext _domainContext = new PrincipalContext(ContextType.Domain, Environment.GetEnvironmentVariable("USERDOMAIN"));
 
@@ -39,6 +42,44 @@ namespace TechBox.Services
                 //    throw new Exception("LDAP path is not configured in the database. Please set the 'ldap_path' setting to a valid LDAP path.");
                 //}
             }
+            ReloadSearchScopes();
+        }
+
+        public void ReloadSearchScopes()
+        {
+            using SQLiteContext db = new SQLiteContext();
+            List<ComputerSearchScope> scopes = new List<ComputerSearchScope>();
+
+            string? ldapPath = db.Settings.FirstOrDefault(s => s.Name.Equals("ldap_path"))?.Value;
+            if (!string.IsNullOrEmpty(ldapPath))
+                scopes.Add(new ComputerSearchScope { Path = ldapPath, Filter = "*" });
+
+            string? json = db.Settings.FirstOrDefault(s => s.Name.Equals(ComputerSearchScope.SettingName))?.Value;
+            if (!string.IsNullOrWhiteSpace(json))
+                scopes.AddRange(JsonSerializer.Deserialize<List<ComputerSearchScope>>(json) ?? new List<ComputerSearchScope>());
+
+            _searchScopes = scopes;
+            InvalidateComputersCache();
+        }
+
+        // Escapes LDAP filter metacharacters but keeps '*' so users can use wildcards.
+        private static string EscapeFilter(string value) =>
+            value.Replace("\\", @"\5c").Replace("(", @"\28").Replace(")", @"\29").Replace("\0", @"\00");
+
+        private List<string> SearchComputersInScopes(string nameFilter)
+        {
+            List<string> names = new List<string>();
+            foreach (ComputerSearchScope scope in _searchScopes)
+            {
+                string scopeFilter = string.IsNullOrWhiteSpace(scope.Filter) ? "*" : EscapeFilter(scope.Filter);
+                using DirectoryEntry root = new DirectoryEntry(scope.Path);
+                names.AddRange(SearchDirectory(
+                    root,
+                    $"(&(objectCategory=Computer)(cn={scopeFilter})(cn={nameFilter}))",
+                    ["objectCategory", "cn"],
+                    result => GetValue<string>(result, "cn")));
+            }
+            return names.Distinct(StringComparer.OrdinalIgnoreCase).Order().ToList();
         }
 
         public void SetLdapPath(string customLdapPath)
@@ -46,6 +87,7 @@ namespace TechBox.Services
             _directoryEntry = new DirectoryEntry(customLdapPath);
             string baseDn = "LDAP://" + string.Join(",", customLdapPath.Replace("LDAP://", "").Split(',').Where(p => p.StartsWith("DC=", StringComparison.OrdinalIgnoreCase)));
             _globalDirectoryEntry = new DirectoryEntry(baseDn);
+            ReloadSearchScopes();
         }
 
         #region Cache
@@ -139,12 +181,7 @@ namespace TechBox.Services
                 if (!forceRefresh && IsCacheValid(_cacheComputersExpiry))
                     return _cachedComputers;
 
-                _cachedComputers = SearchDirectory(
-                    _directoryEntry,
-                    "(objectCategory=Computer)",
-                    ["objectCategory", "cn"],
-                    result => GetValue<string>(result, "cn")
-                ).Order().ToList();
+                _cachedComputers = SearchComputersInScopes("*");
                 _cacheComputersExpiry = DateTime.UtcNow.Add(CacheDuration);
             }
             finally
@@ -159,26 +196,28 @@ namespace TechBox.Services
 
         public IEnumerable<string> SearchComputers(string computerName)
         {
-            return SearchDirectory(
-                _directoryEntry,
-                $"(&(objectCategory=Computer)(cn=*{computerName}*))",
-                ["objectCategory", "cn"],
-                result => GetValue<string>(result, "cn")
-            ).Order();
+            return SearchComputersInScopes($"*{EscapeFilter(computerName)}*");
         }
 
         public Computer GetComputer(string computerName)
         {
-            using DirectorySearcher searcher = new DirectorySearcher(_directoryEntry)
+            // Whole domain lookup (the search scopes only drive the suggestion list);
+            // a PC absent from AD is still usable by name (WMI/ping).
+            if (_globalDirectoryEntry is not null)
             {
-                Filter = $"(&(objectCategory=Computer)(cn={computerName}*))",
-                CacheResults = false
-            };
-            searcher.PropertiesToLoad.AddRange(["cn"]);
+                using DirectorySearcher searcher = new DirectorySearcher(_globalDirectoryEntry)
+                {
+                    Filter = $"(&(objectCategory=Computer)(cn={EscapeFilter(computerName).Replace("*", @"\2a")}))",
+                    CacheResults = false
+                };
+                searcher.PropertiesToLoad.AddRange(["cn"]);
 
-            SearchResult result = searcher.FindOne() ?? throw new KeyNotFoundException($"Computer '{computerName}' not found.");
+                SearchResult? result = searcher.FindOne();
+                if (result != null)
+                    return new Computer { Name = GetValue<string>(result, "cn"), DN = result.Path };
+            }
 
-            return new Computer { Name = GetValue<string>(result, "cn"), DN = result.Path };
+            return new Computer { Name = computerName, DN = string.Empty };
         }
         #endregion
 

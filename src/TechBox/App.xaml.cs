@@ -1,4 +1,4 @@
-﻿// This Source Code Form is subject to the terms of the MIT License.
+// This Source Code Form is subject to the terms of the MIT License.
 // If a copy of the MIT was not distributed with this file, You can obtain one at https://opensource.org/licenses/MIT.
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
@@ -119,6 +119,16 @@ namespace TechBox
                     .AddScoped<ViewModels.Pages.Computers.BackupProfileViewModel>()
                     .AddScoped<Views.Pages.Computers.PowerPage>()
                     .AddScoped<ViewModels.Pages.Computers.PowerViewModel>()
+                    .AddScoped<Views.Pages.Folders.SizePage>()
+                    .AddScoped<ViewModels.Pages.Folders.SizeViewModel>()
+                    .AddScoped<Views.Pages.Folders.AclPage>()
+                    .AddScoped<ViewModels.Pages.Folders.AclViewModel>()
+                    .AddScoped<Views.Pages.Folders.HashPage>()
+                    .AddScoped<ViewModels.Pages.Folders.HashViewModel>()
+                    .AddScoped<Views.Pages.Files.FileHashPage>()
+                    .AddScoped<ViewModels.Pages.Files.FileHashViewModel>()
+                    .AddScoped<Views.Pages.Files.OpenedFilesPage>()
+                    .AddScoped<ViewModels.Pages.Files.OpenedFilesViewModel>()
                     ;
                 //services.AddScoped<ViewModels.Pages.Computers.RestoreProfileViewModel>();
                 //services.AddScoped<Views.Pages.Computers.RestoreProfilePage>();

@@ -15,6 +15,7 @@ using TechBox.Models;
 using TechBox.PluginContract;
 using TechBox.Services.Contracts;
 using TechBox.Views.Windows;
+using Wpf.Ui;
 using Wpf.Ui.Controls;
 
 namespace TechBox.ViewModels.Windows
@@ -24,6 +25,7 @@ namespace TechBox.ViewModels.Windows
 
         private readonly IActiveDirectory _activeDirectory;
         private readonly IReadOnlyList<ITechBoxPlugin> _plugins;
+        private readonly ISnackbarService _snackbarService;
 
         [ObservableProperty]
         private string _applicationTitle = "Local IT TechBox";
@@ -66,9 +68,10 @@ namespace TechBox.ViewModels.Windows
         [ObservableProperty]
         private string _loadingStatus = "Loading...";
 
-        public MainWindowViewModel(IActiveDirectory activeDirectory, IReadOnlyList<ITechBoxPlugin> plugins)
+        public MainWindowViewModel(IActiveDirectory activeDirectory, IReadOnlyList<ITechBoxPlugin> plugins, ISnackbarService snackbarService)
         {
             _activeDirectory = activeDirectory;
+            _snackbarService = snackbarService;
             _plugins = plugins;
 
             //            if (System.IO.File.Exists(@"C:\Program Files\One Identity\Active Roles\7.3\Console\ActiveRoles.msc"))
@@ -139,6 +142,25 @@ namespace TechBox.ViewModels.Windows
                 AllowExternalWindow = false
             });
             MenuItems.Add(computers);
+
+            NavigationViewItem folders = new NavigationViewItem()
+            {
+                Content = "Folders",
+                Icon = new SymbolIcon { Symbol = SymbolRegular.FolderOpen20 },
+            };
+            folders.MenuItems.Add(new NavigationViewItem("Size", SymbolRegular.DataPie20, typeof(Views.Pages.Folders.SizePage)));
+            folders.MenuItems.Add(new NavigationViewItem("ACL", SymbolRegular.LockClosed20, typeof(Views.Pages.Folders.AclPage)));
+            folders.MenuItems.Add(new NavigationViewItem("Hash", SymbolRegular.NumberSymbol20, typeof(Views.Pages.Folders.HashPage)));
+            MenuItems.Add(folders);
+
+            NavigationViewItem files = new NavigationViewItem()
+            {
+                Content = "Files",
+                Icon = new SymbolIcon { Symbol = SymbolRegular.Document20 },
+            };
+            files.MenuItems.Add(new NavigationViewItem("Hash", SymbolRegular.NumberSymbol20, typeof(Views.Pages.Files.FileHashPage)));
+            files.MenuItems.Add(new NavigationViewItem("Opened", SymbolRegular.DocumentLock20, typeof(Views.Pages.Files.OpenedFilesPage)));
+            MenuItems.Add(files);
 
             NavigationViewItem tools = new NavigationViewItem()
             {
@@ -302,7 +324,17 @@ namespace TechBox.ViewModels.Windows
                 Content = content,
                 Icon = new SymbolIcon { Symbol = icon }
             };
-            item.Click += (_, _) => Process.Start(process);
+            item.Click += (_, _) =>
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(process) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    _snackbarService.Show($"Impossible de lancer {content}", ex.Message, ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24), TimeSpan.FromSeconds(8));
+                }
+            };
             return item;
         }
     }

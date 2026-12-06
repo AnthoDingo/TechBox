@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using TechBox.Databases;
 
 namespace TechBox.Statics
 {
@@ -45,6 +46,29 @@ namespace TechBox.Statics
 
             int result = WNetAddConnection2(ref resource, password, username, 0);
             return result == 0;
+        }
+
+        // Authenticates against \server with the remote admin credentials from Settings.
+        // No-op when none are configured (the current Windows account is used).
+        public static void ConnectWithRemoteAdmin(string server)
+        {
+            using SQLiteContext db = new SQLiteContext();
+            string username = db.Settings.FirstOrDefault(s => s.Name == "remote_admin_username")?.Value ?? string.Empty;
+            if (string.IsNullOrEmpty(username))
+                return;
+
+            string encryptedPassword = db.Settings.FirstOrDefault(s => s.Name == "remote_admin_password")?.Value ?? string.Empty;
+            if (!Connect(server, username, Security.Unprotect(encryptedPassword)))
+                System.Diagnostics.Debug.WriteLine($"Failed to authenticate against {server} with the configured remote admin credentials.");
+        }
+
+        // Server part of a UNC path (\\server\share\...), null for a local path.
+        public static string? GetServer(string path)
+        {
+            if (!path.StartsWith(@"\\", StringComparison.Ordinal))
+                return null;
+            string server = path.Substring(2).Split('\\')[0];
+            return string.IsNullOrEmpty(server) ? null : server;
         }
     }
 }

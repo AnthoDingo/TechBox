@@ -26,7 +26,8 @@ namespace TechBox.Views.Pages.Computers
 
         private void AutoSuggestBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
         {
-            Debug.WriteLine(args);
+            if (!string.IsNullOrWhiteSpace(args.QueryText))
+                ViewModel.GetComputer(args.QueryText.Trim());
         }
     }
 }

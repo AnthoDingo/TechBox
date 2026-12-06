@@ -126,6 +126,37 @@ namespace TechBox.Models.Hardware
             // minutes on a machine with many applications and misses anything installed via a
             // non-MSI (EXE) installer. Reading the Uninstall registry keys directly - the same
             // source Programs and Features itself uses - is near-instant and more complete.
+            // Remote registry costs one network round-trip per key/value (thousands per machine).
+            // The SCCM client already keeps an inventory of MSI + EXE installs: one WMI query.
+            try
+            {
+                WMIService wmi = new WMIService();
+                List<Software> inventory = wmi.GetInstances("SMS_InstalledSoftware", this, string.Empty, @"root\cimv2\sms")
+                    .Select(i => new Software
+                    {
+                        Name = i.CimInstanceProperties["ProductName"]?.Value?.ToString() ?? string.Empty,
+                        Version = i.CimInstanceProperties["ProductVersion"]?.Value?.ToString() ?? string.Empty,
+                        Vendor = i.CimInstanceProperties["Publisher"]?.Value?.ToString() ?? string.Empty,
+                        InstallDate = i.CimInstanceProperties["InstallDate"]?.Value is DateTime d ? d.ToString("yyyyMMdd") : string.Empty
+                    })
+                    .Where(s => !string.IsNullOrWhiteSpace(s.Name))
+                    .ToList();
+
+                if (inventory.Count > 0)
+                {
+                    Softwares = inventory
+                        .DistinctBy(s => (s.Name, s.Version))
+                        .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                // No SCCM client (or WMI blocked): fall back to the remote registry below.
+                Debug.WriteLine(ex.Message);
+            }
+
             List<Software> softs = new List<Software>();
 
             using RegistryKey remoteRoot = RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine, Name);

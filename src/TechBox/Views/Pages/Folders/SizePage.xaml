@@ -1,0 +1,90 @@
+<Page
+    x:Class="TechBox.Views.Pages.Folders.SizePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:TechBox.Views.Pages.Folders"
+    xmlns:controls="clr-namespace:TechBox.Controls"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="SizePage"
+    d:DataContext="{d:DesignInstance local:SizePage, IsDesignTimeCreatable=False}"
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Page.Resources>
+
+    <Grid Margin="0,0,0,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:TextBox Grid.Column="0" PlaceholderText="Folder path..."
+                        Text="{Binding ViewModel.FolderPath, UpdateSourceTrigger=PropertyChanged}" />
+            <ui:Button Grid.Column="1" Margin="8,0,0,0" Content="Browse"
+                       Command="{Binding ViewModel.BrowseCommand}" />
+            <ui:Button Grid.Column="2" Margin="8,0,0,0" MinWidth="90" Appearance="Primary"
+                       Command="{Binding ViewModel.StartCommand}">
+                <ui:Button.Style>
+                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                        <Setter Property="Content" Value="Start" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ViewModel.IsScanning}" Value="True">
+                                <Setter Property="Content" Value="Cancel" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:Button.Style>
+            </ui:Button>
+        </Grid>
+
+        <ui:InfoBar Grid.Row="1" Margin="0,8,0,0" Title="Error" Severity="Error"
+                    Message="{Binding ViewModel.ErrorMessage}"
+                    IsOpen="{Binding ViewModel.HasError, Mode=TwoWay}" />
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,8" Orientation="Horizontal">
+            <ui:ProgressRing Width="20" Height="20" IsIndeterminate="True" Margin="0,0,8,0"
+                             Visibility="{Binding ViewModel.IsScanning, Converter={StaticResource BoolToVis}}" />
+            <TextBlock VerticalAlignment="Center" Text="{Binding ViewModel.FilesScanned, StringFormat=Files: {0:N0}}" />
+            <TextBlock VerticalAlignment="Center" Margin="16,0,0,0" FontWeight="SemiBold"
+                       Text="{Binding ViewModel.TotalSize, StringFormat=Total: {0}}" />
+            <TextBlock VerticalAlignment="Center" Margin="16,0,0,0" Opacity="0.7"
+                       Text="Left click: zoom into folder - Right click: zoom out" />
+        </StackPanel>
+
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ListView Grid.Column="0" Margin="0,0,8,0" ItemsSource="{Binding ViewModel.Root.Children}">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}" />
+                            <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{Binding SizeText}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <controls:TreemapControl Grid.Column="1" Root="{Binding ViewModel.Root}" />
+        </Grid>
+    </Grid>
+</Page>

@@ -9,6 +9,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
 	xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
 	xmlns:models="clr-namespace:TechBox.Models"
+	xmlns:ad="clr-namespace:TechBox.Models.ActiveDirectory"
     Title="SettingsPage"
     d:DataContext="{d:DesignInstance local:SettingsPage,
                                      IsDesignTimeCreatable=False}"
@@ -182,6 +183,37 @@
                                Icon="{ui:SymbolIcon Symbol=Search24}"
                                Command="{Binding ViewModel.BrowseLdapPathCommand}" />
                 </Grid>
+            </ui:Card>
+
+            <ui:Card Margin="0,8,0,0">
+                <StackPanel>
+                    <Grid>
+                        <ui:TextBlock FontWeight="Medium" Text="Additional computer OUs" VerticalAlignment="Center" />
+                        <ui:Button HorizontalAlignment="Right" Content="Add OU" Icon="{ui:SymbolIcon Symbol=Add24}" Command="{Binding ViewModel.AddSearchScopeCommand}" />
+                    </Grid>
+                    <TextBlock Margin="0,2,0,10" TextWrapping="Wrap"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Text="The LDAP Path above is always searched with filter *. Filter applies to the computer name (cn), wildcards allowed, e.g. PC-*." />
+                    <ItemsControl ItemsSource="{Binding ViewModel.SearchScopes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type ad:ComputerSearchScope}">
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox Grid.Column="0" IsReadOnly="True" Text="{Binding Path, Mode=OneWay}" />
+                                    <ui:TextBox Grid.Column="1" Margin="8,0,8,0" PlaceholderText="Filter (*)" Text="{Binding Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ui:Button Grid.Column="2" Icon="{ui:SymbolIcon Symbol=Delete24}"
+                                        Command="{Binding DataContext.ViewModel.RemoveSearchScopeCommand, RelativeSource={RelativeSource AncestorType={x:Type Page}}}"
+                                        CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ui:Button Margin="0,4,0,0" HorizontalAlignment="Right" Content="Save" Icon="{ui:SymbolIcon Symbol=Checkmark24}" Command="{Binding ViewModel.SaveSearchScopesCommand}" />
+                </StackPanel>
             </ui:Card>
 
             <ui:Card Margin="0,8,0,0">

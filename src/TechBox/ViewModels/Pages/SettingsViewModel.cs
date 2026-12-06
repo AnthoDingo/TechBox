@@ -4,6 +4,10 @@
 // All Rights Reserved.
 
 using Microsoft.Win32;
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using TechBox.Models.ActiveDirectory;
+using TechBox.Services.Contracts;
 using TechBox.Controls;
 using TechBox.Databases;
 using TechBox.Models;
@@ -16,10 +20,12 @@ namespace TechBox.ViewModels.Pages
     public partial class SettingsViewModel : ObservableObject, INavigationAware
 	{
         private readonly IReadOnlyList<ITechBoxPlugin> _plugins;
+        private readonly IActiveDirectory _activeDirectory;
 
-        public SettingsViewModel(IReadOnlyList<ITechBoxPlugin> plugins)
+        public SettingsViewModel(IReadOnlyList<ITechBoxPlugin> plugins, IActiveDirectory activeDirectory)
         {
             _plugins = plugins;
+            _activeDirectory = activeDirectory;
         }
 
         private bool _isInitialized = false;
@@ -67,6 +73,9 @@ namespace TechBox.ViewModels.Pages
         [ObservableProperty]
         private string _remoteAdminPassword = string.Empty;
 
+        [ObservableProperty]
+        private ObservableCollection<ComputerSearchScope> _searchScopes = new ObservableCollection<ComputerSearchScope>();
+
         public Task OnNavigatedFromAsync() => Task.CompletedTask;
 
         public async Task OnNavigatedToAsync()
@@ -90,6 +99,10 @@ namespace TechBox.ViewModels.Pages
 
             _ldapPathSetting = _context.Settings.FirstOrDefault(s => s.Name == "ldap_path");
             LdapPath = _ldapPathSetting?.Value ?? string.Empty;
+
+            string? scopesJson = _context.Settings.FirstOrDefault(s => s.Name == ComputerSearchScope.SettingName)?.Value;
+            if (!string.IsNullOrWhiteSpace(scopesJson))
+                SearchScopes = new ObservableCollection<ComputerSearchScope>(JsonSerializer.Deserialize<List<ComputerSearchScope>>(scopesJson) ?? new List<ComputerSearchScope>());
 
             _remoteAdminUsernameSetting = _context.Settings.FirstOrDefault(s => s.Name == "remote_admin_username");
             RemoteAdminUsername = _remoteAdminUsernameSetting?.Value ?? string.Empty;
@@ -216,6 +229,45 @@ namespace TechBox.ViewModels.Pages
 
             _ldapPathSetting.Value = LdapPath;
             _context.SaveChanges();
+            _activeDirectory.SetLdapPath(LdapPath);
+        }
+
+        [RelayCommand]
+        private void AddSearchScope()
+        {
+            AdExplorerWindow window = new(LdapPath)
+            {
+                Owner = Application.Current.MainWindow
+            };
+
+            if (window.ShowDialog() == true && window.ViewModel.SelectedNode is not null)
+            {
+                SearchScopes.Add(new ComputerSearchScope { Path = window.ViewModel.SelectedNode.Path, Filter = "*" });
+                SaveSearchScopes();
+            }
+        }
+
+        [RelayCommand]
+        private void RemoveSearchScope(ComputerSearchScope scope)
+        {
+            SearchScopes.Remove(scope);
+            SaveSearchScopes();
+        }
+
+        [RelayCommand]
+        private void SaveSearchScopes()
+        {
+            // Created on demand: no migration needed for this key/value row.
+            Setting? setting = _context.Settings.FirstOrDefault(s => s.Name == ComputerSearchScope.SettingName);
+            if (setting is null)
+            {
+                setting = new Setting { Name = ComputerSearchScope.SettingName };
+                _context.Settings.Add(setting);
+            }
+
+            setting.Value = JsonSerializer.Serialize(SearchScopes);
+            _context.SaveChanges();
+            _activeDirectory.ReloadSearchScopes();
         }
 
         [RelayCommand]

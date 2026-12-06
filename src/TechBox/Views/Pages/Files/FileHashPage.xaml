@@ -1,0 +1,56 @@
+<Page
+    x:Class="TechBox.Views.Pages.Files.FileHashPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="FileHashPage"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <StackPanel Margin="0,0,0,12">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:TextBox Grid.Column="0" PlaceholderText="File path..."
+                        Text="{Binding ViewModel.FilePath, UpdateSourceTrigger=PropertyChanged}" />
+            <ui:Button Grid.Column="1" Margin="8,0,0,0" Content="Browse"
+                       Command="{Binding ViewModel.BrowseCommand}" />
+            <ComboBox Grid.Column="2" Margin="8,0,0,0" MinWidth="110"
+                      ItemsSource="{Binding ViewModel.Algorithms}"
+                      SelectedItem="{Binding ViewModel.SelectedAlgorithm}" />
+            <ui:Button Grid.Column="3" Margin="8,0,0,0" MinWidth="90" Appearance="Primary"
+                       Command="{Binding ViewModel.ComputeCommand}">
+                <ui:Button.Style>
+                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                        <Setter Property="Content" Value="Calculer" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ViewModel.IsRunning}" Value="True">
+                                <Setter Property="Content" Value="Cancel" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:Button.Style>
+            </ui:Button>
+        </Grid>
+
+        <ui:InfoBar Margin="0,8,0,0" Title="Error" Severity="Error"
+                    Message="{Binding ViewModel.ErrorMessage}"
+                    IsOpen="{Binding ViewModel.HasError, Mode=TwoWay}" />
+
+        <ProgressBar Margin="0,8,0,0" Height="4" Maximum="100" Value="{Binding ViewModel.Progress}" />
+
+        <Grid Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox Grid.Column="0" IsReadOnly="True" FontFamily="Consolas"
+                     Text="{Binding ViewModel.FileHash, Mode=OneWay}" />
+            <ui:Button Grid.Column="1" Margin="8,0,0,0" Content="Copy"
+                       Command="{Binding ViewModel.CopyCommand}" />
+        </Grid>
+    </StackPanel>
+</Page>

@@ -31,5 +31,6 @@ namespace TechBox.Services.Contracts
 
         // Configuration
         void SetLdapPath(string customLdapPath);
+        void ReloadSearchScopes();
     }
 }
